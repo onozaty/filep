@@ -11,6 +11,7 @@ With `filep`, you can easily perform the following file operations:
 * **[replace](#replace)** - Replace specific content in files using strings or regular expressions
 * **[truncate](#truncate)** - Truncate files to a specified size (by bytes, characters, or lines)
 * **[extract](#extract)** - Extract specific portions of files based on position ranges
+* **[split](#split)** - Split files into numbered parts by bytes, characters, or lines
 
 ## Common
 
@@ -234,6 +235,31 @@ $ filep extract -i input.txt -o output.txt -s 2 -c
 
 * See [Common / Input Output](#input--output) for input/output.
 * See [Common / Encoding](#encoding) for file encoding.
+
+## split
+
+Choose one positive part size with `-b` (bytes), `-c` (characters), or `-l` (lines).
+For example, to write up to 100 lines per file:
+
+```
+$ filep split -i input.txt -o part -l 100
+```
+
+This writes `part.001`, `part.002`, and so on. The last part can be shorter.
+An empty input produces no parts. If a part already exists, the command stops
+without overwriting it. Completed parts are kept. If a write fails, the
+incomplete part is removed.
+
+Byte mode copies the original bytes. Character and line modes use
+[the selected encoding](#encoding). For directory input, the output path is a
+directory and numbering starts at 001 for each input filename. With
+`--recursive`, use the same directory for input and output or two separate
+directories where neither is a subdirectory of the other.
+
+```
+$ filep split -i image.bin -o chunk -b 4096
+$ filep split -i in_dir -o out_dir -c 200 --encoding sjis --recursive
+```
 
 ## Install
 

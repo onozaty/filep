@@ -23,6 +23,7 @@ func newRootCmd() *cobra.Command {
 	rootCmd.AddCommand(
 		newExtractCmd(),
 		newReplaceCmd(),
+		newSplitCmd(),
 		newTruncateCmd(),
 		newVersionCmd(),
 	)
