@@ -238,28 +238,83 @@ $ filep extract -i input.txt -o output.txt -s 2 -c
 
 ## split
 
-Choose one positive part size with `-b` (bytes), `-c` (characters), or `-l` (lines).
-For example, to write up to 100 lines per file:
+The `split` command divides a file into numbered parts of a given size, by bytes, characters, or lines. This is useful for breaking up large files into manageable pieces.  
+
+### Usage
+
+```
+filep split -i INPUT -o OUTPUT [-b BYTES | -c CHARS | -l LINES] [--digits DIGITS] [--recursive] [--encoding ENCODING]
+```
+
+```
+Usage:
+  filep split [flags]
+
+Flags:
+  -i, --input string      Input file/dir path.
+  -o, --output string     Output file prefix or directory.
+  -b, --byte int          Bytes per part.
+  -c, --char int          Characters per part.
+  -l, --line int          Lines per part.
+      --digits int        Minimum number of digits in the part number. (default 3)
+      --recursive         Recursively traverse the input dir.
+      --encoding string   Encoding. (default "UTF-8")
+  -h, --help              help for split
+```
+
+#### Split method
+
+The part size is specified in bytes(`-b`), characters(`-c`), or lines(`-l`), and must be 1 or greater.
+
+For example, to write up to 100 lines per file, specify as follows.
 
 ```
 $ filep split -i input.txt -o part -l 100
 ```
 
-This writes `part.001`, `part.002`, and so on. The last part can be shorter.
-An empty input produces no parts. If a part already exists, the command stops
-without overwriting it. Completed parts are kept. If a write fails, the
-incomplete part is removed.
+This writes `part.001`, `part.002`, and so on. The last part can be shorter.  
+An empty input produces no parts.
 
-Byte mode copies the original bytes. Character and line modes use
-[the selected encoding](#encoding). For directory input, the output path is a
-directory and numbering starts at 001 for each input filename. With
-`--recursive`, use the same directory for input and output or two separate
-directories where neither is a subdirectory of the other.
+Use `-b` for binary files. It copies the original bytes as is, while `-c` and `-l` decode the input with the specified encoding, so invalid bytes are replaced or cause an error.
 
 ```
 $ filep split -i image.bin -o chunk -b 4096
+```
+
+#### Number of digits
+
+The part number has at least 3 digits. It can be changed with `--digits`.
+
+```
+$ filep split -i input.txt -o part -l 100 --digits 5
+```
+
+This writes `part.00001`, `part.00002`, and so on.
+
+If the number of parts exceeds the specified digits, the part number simply gets longer (`part.999`, `part.1000`).  
+In that case, sorting by name no longer matches the part order (e.g. `cat part.*`), so specify a larger `--digits` if you expect 1000 or more parts.
+
+#### Existing files
+
+If a part already exists, the command stops without overwriting it.  
+Completed parts are kept. If a write fails, the incomplete part is removed.
+
+Parts with a different number of digits are not detected, so remove the old parts before splitting again with another `--digits`.
+
+#### Directory input
+
+If a directory is specified as input, the output is also a directory, and parts are numbered separately for each input file.
+
+```
 $ filep split -i in_dir -o out_dir -c 200 --encoding sjis --recursive
 ```
+
+With `--recursive`, use the same directory for input and output, or two separate directories where neither is a subdirectory of the other.
+
+#### Note
+
+* See [Common / Input Output](#input--output) for input/output.
+* See [Common / Encoding](#encoding) for file encoding.
 
 ## Install
 

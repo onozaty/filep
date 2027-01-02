@@ -12,40 +12,48 @@ import (
 	"golang.org/x/text/transform"
 )
 
+// MaxDigits is enough for any int64 part number.
+const MaxDigits = 19
+
 type Splitter struct {
 	size     int64
+	digits   int
 	encoding encoding.Encoding
 	lines    bool
 }
 
-func NewByteSplitter(size int64) (*Splitter, error) {
-	return newSplitter(size, nil, false)
+func NewByteSplitter(size int64, digits int) (*Splitter, error) {
+	return newSplitter(size, digits, nil, false)
 }
 
-func NewCharSplitter(size int64, encodingName string) (*Splitter, error) {
+func NewCharSplitter(size int64, digits int, encodingName string) (*Splitter, error) {
 	charset, err := enc.Encoding(encodingName)
 	if err != nil {
 		return nil, err
 	}
-	return newSplitter(size, charset, false)
+	return newSplitter(size, digits, charset, false)
 }
 
-func NewLineSplitter(size int64, encodingName string) (*Splitter, error) {
+func NewLineSplitter(size int64, digits int, encodingName string) (*Splitter, error) {
 	charset, err := enc.Encoding(encodingName)
 	if err != nil {
 		return nil, err
 	}
-	return newSplitter(size, charset, true)
+	return newSplitter(size, digits, charset, true)
 }
 
-func newSplitter(size int64, charset encoding.Encoding, lines bool) (*Splitter, error) {
+func newSplitter(size int64, digits int, charset encoding.Encoding, lines bool) (*Splitter, error) {
 	if size < 1 {
 		return nil, fmt.Errorf("part size must be greater than 0")
 	}
-	return &Splitter{size: size, encoding: charset, lines: lines}, nil
+	if digits < 1 || digits > MaxDigits {
+		return nil, fmt.Errorf("digits must be between 1 and %d", MaxDigits)
+	}
+	return &Splitter{size: size, digits: digits, encoding: charset, lines: lines}, nil
 }
 
-// Split writes prefix.001, prefix.002, ... without replacing existing files.
+// Split writes numbered parts (prefix.001, prefix.002, ... with 3 digits)
+// without replacing existing files. Numbers that need more digits get longer.
 func (s *Splitter) Split(inputPath, prefix string) error {
 	if s.size == 0 {
 		return fmt.Errorf("uninitialized splitter")
@@ -69,7 +77,7 @@ func (s *Splitter) Split(inputPath, prefix string) error {
 			return err
 		}
 
-		name := fmt.Sprintf("%s.%03d", prefix, part)
+		name := fmt.Sprintf("%s.%0*d", prefix, s.digits, part)
 		out, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0666)
 		if err != nil {
 			return err

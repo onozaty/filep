@@ -19,11 +19,11 @@ func TestSplit(t *testing.T) {
 		newSplitter func() (*Splitter, error)
 		parts       []string
 	}{
-		{"binary", func() (*Splitter, error) { return NewByteSplitter(2) }, []string{"\x00\xff", "\x80a", "b"}},
-		{"characters", func() (*Splitter, error) { return NewCharSplitter(2, "UTF-8") }, []string{"a日", "本🌸"}},
-		{"lines", func() (*Splitter, error) { return NewLineSplitter(2, "UTF-8") }, []string{"a\r\n\n", "b\nc\n", "last"}},
-		{"long line", func() (*Splitter, error) { return NewLineSplitter(1, "UTF-8") }, []string{longLine, "b\n"}},
-		{"empty", func() (*Splitter, error) { return NewByteSplitter(2) }, nil},
+		{"binary", func() (*Splitter, error) { return NewByteSplitter(2, 3) }, []string{"\x00\xff", "\x80a", "b"}},
+		{"characters", func() (*Splitter, error) { return NewCharSplitter(2, 3, "UTF-8") }, []string{"a日", "本🌸"}},
+		{"lines", func() (*Splitter, error) { return NewLineSplitter(2, 3, "UTF-8") }, []string{"a\r\n\n", "b\nc\n", "last"}},
+		{"long line", func() (*Splitter, error) { return NewLineSplitter(1, 3, "UTF-8") }, []string{longLine, "b\n"}},
+		{"empty", func() (*Splitter, error) { return NewByteSplitter(2, 3) }, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -46,7 +46,7 @@ func TestSplit_ExistingPart(t *testing.T) {
 	input := test.CreateFileWriteString(t, dir, "input", "abc")
 	existing := test.CreateFileWriteString(t, dir, "part.001", "keep")
 
-	s, err := NewByteSplitter(1)
+	s, err := NewByteSplitter(1, 3)
 	require.NoError(t, err)
 	err = s.Split(input, filepath.Join(dir, "part"))
 	require.ErrorIs(t, err, os.ErrExist)
@@ -57,10 +57,32 @@ func TestSplit_EncodingError(t *testing.T) {
 	dir := t.TempDir()
 	input := test.CreateFileWriteString(t, dir, "input", "abcd\x81")
 	output := filepath.Join(dir, "part")
-	s, err := NewCharSplitter(4, "sjis")
+	s, err := NewCharSplitter(4, 3, "sjis")
 	require.NoError(t, err)
 
 	require.Error(t, s.Split(input, output))
 	assert.Equal(t, "abcd", test.ReadString(t, output+".001"))
 	assert.NoFileExists(t, output+".002")
+}
+
+func TestSplit_Digits(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "0123456789")
+	output := filepath.Join(dir, "part")
+
+	s, err := NewByteSplitter(1, 1)
+	require.NoError(t, err)
+	require.NoError(t, s.Split(input, output))
+
+	// 桁数を超えた場合は、桁を伸ばして続ける
+	assert.Equal(t, "0", test.ReadString(t, output+".1"))
+	assert.Equal(t, "8", test.ReadString(t, output+".9"))
+	assert.Equal(t, "9", test.ReadString(t, output+".10"))
+}
+
+func TestNewSplitter_InvalidDigits(t *testing.T) {
+	for _, digits := range []int{-1, 0, MaxDigits + 1} {
+		_, err := NewByteSplitter(1, digits)
+		require.EqualError(t, err, "digits must be between 1 and 19")
+	}
 }
