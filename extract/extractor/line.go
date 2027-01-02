@@ -51,7 +51,8 @@ func (t *lineExtractor) Extract(inputFilePath string, outputFilePath string) err
 	defer out.Close()
 
 	reader := bufio.NewReader(transform.NewReader(input, t.encoding.NewDecoder()))
-	writer := bufio.NewWriter(transform.NewWriter(out, t.encoding.NewEncoder()))
+	encoder := transform.NewWriter(out, t.encoding.NewEncoder())
+	writer := bufio.NewWriter(encoder)
 
 	currentLineNum := int64(1) // 現在行は1行目から
 	for currentLineNum <= t.end {
@@ -77,5 +78,10 @@ func (t *lineExtractor) Extract(inputFilePath string, outputFilePath string) err
 		}
 	}
 
-	return writer.Flush()
+	if err := writer.Flush(); err != nil {
+		return err
+	}
+
+	// ISO-2022-JPのように状態を持つエンコーディングでは、Closeで終端のエスケープシーケンスが出力される
+	return encoder.Close()
 }
