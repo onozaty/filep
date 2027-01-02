@@ -208,3 +208,26 @@ func TestNewCharExtractor_InvalidRange_End(t *testing.T) {
 	// ASSERT
 	assert.EqualError(t, err, "invalid range: start = 10, end = 9")
 }
+
+func TestNewCharExtractor_ISO2022JP(t *testing.T) {
+
+	// ARRANGE
+	d := t.TempDir()
+
+	input := test.CreateFileWriteBytes(
+		t, d, "input", test.StringToByte(t, "日本語", japanese.ISO2022JP))
+	output := filepath.Join(d, "output")
+
+	// ACT
+	extractor, err := NewCharExtractor(1, 2, "iso-2022-jp")
+	require.NoError(t, err)
+	err = extractor.Extract(input, output)
+
+	// ASSERT
+	require.NoError(t, err)
+	// 末尾でASCIIに戻すエスケープシーケンス(ESC ( B)まで出力されること
+	assert.Equal(
+		t,
+		[]byte("\x1b$BF|K\\\x1b(B"),
+		test.ReadBytes(t, output))
+}
