@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -104,4 +106,95 @@ func TestSplitCmd_InvalidOutput(t *testing.T) {
 	assert.NoFileExists(t, ".001")
 	require.Error(t, executeSplit(empty, file, "-l", "1"))
 	assert.Equal(t, "abcd", test.ReadString(t, file))
+}
+
+func TestSplitCmd_Digits(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "abc")
+	output := filepath.Join(dir, "part")
+
+	require.NoError(t, executeSplit(input, output, "-b", "2", "--digits", "5"))
+	assert.Equal(t, "ab", test.ReadString(t, output+".00001"))
+	assert.Equal(t, "c", test.ReadString(t, output+".00002"))
+}
+
+func TestSplitCmd_File_Line_SJIS(t *testing.T) {
+	dir := t.TempDir()
+	sjis := japanese.ShiftJIS
+	input := test.CreateFileWriteBytes(t, dir, "input", test.StringToByte(t, "あ\r\nい\nう", sjis))
+	output := filepath.Join(dir, "part")
+
+	require.NoError(t, executeSplit(input, output, "-l", "2", "--encoding", "sjis"))
+	assert.Equal(t, "あ\r\nい\n", test.ByteToString(t, test.ReadBytes(t, output+".001"), sjis))
+	assert.Equal(t, "う", test.ByteToString(t, test.ReadBytes(t, output+".002"), sjis))
+}
+
+func TestSplitCmd_Dir(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateDir(t, dir, "input")
+	test.CreateFileWriteString(t, input, "a", "123")
+	test.CreateFileWriteString(t, input, "b", "4")
+	test.CreateFileWriteString(t, test.CreateDir(t, input, "sub"), "c", "5")
+	output := filepath.Join(dir, "out")
+
+	require.NoError(t, executeSplit(input, output, "-c", "2"))
+	assert.Equal(t, "12", test.ReadString(t, filepath.Join(output, "a.001")))
+	assert.Equal(t, "3", test.ReadString(t, filepath.Join(output, "a.002")))
+	assert.Equal(t, "4", test.ReadString(t, filepath.Join(output, "b.001")))
+	assert.NoDirExists(t, filepath.Join(output, "sub"))
+}
+
+func TestSplitCmd_ErrorMessages(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "abc")
+	for _, tc := range []struct {
+		name    string
+		flags   []string
+		message string
+		usage   bool
+	}{
+		{"no number", nil, "specify one of the following: -b, -c, -l", true},
+		{"invalid number", []string{"-l", "0"}, "number must be greater than or equal to 1", true},
+		{"digits too small", []string{"-l", "1", "--digits", "0"}, "digits must be between 1 and 19", true},
+		{"digits too large", []string{"-l", "1", "--digits", "20"}, "digits must be between 1 and 19", true},
+		{"invalid encoding", []string{"-l", "1", "--encoding", "xxxx"}, "xxxx is invalid: htmlindex: invalid encoding name", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			cmd := newRootCmd()
+			cmd.SetOut(&out)
+			cmd.SetErr(&out)
+			cmd.SetArgs(append([]string{"split", "-i", input, "-o", filepath.Join(dir, "part")}, tc.flags...))
+
+			require.EqualError(t, cmd.Execute(), tc.message)
+			if tc.usage {
+				assert.Contains(t, out.String(), "Usage:")
+			} else {
+				assert.NotContains(t, out.String(), "Usage:")
+			}
+		})
+	}
+}
+
+func TestSplitCmd_InputNotFound(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "input") // 存在しない
+
+	err := executeSplit(input, filepath.Join(dir, "part"), "-l", "1")
+	var pathErr *os.PathError
+	require.ErrorAs(t, err, &pathErr)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.Equal(t, input, pathErr.Path)
+}
+
+func TestSplitCmd_OutputNotFound(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "abc")
+	output := filepath.Join(dir, "a", "part") // 親ディレクトリ自体が無い
+
+	err := executeSplit(input, output, "-l", "1")
+	var pathErr *os.PathError
+	require.ErrorAs(t, err, &pathErr)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.Equal(t, output+".001", pathErr.Path)
 }

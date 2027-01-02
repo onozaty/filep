@@ -24,20 +24,31 @@ func newSplitCmd() *cobra.Command {
 				return err
 			}
 
+			digits, _ := flags.GetInt("digits")
+
+			if number < 1 {
+				return fmt.Errorf("number must be greater than or equal to 1")
+			}
+			if digits < 1 || digits > splitter.MaxDigits {
+				return fmt.Errorf("digits must be between 1 and %d", splitter.MaxDigits)
+			}
+
+			// 引数の解析に成功した時点で、エラーが起きてもUsageは表示しない
+			cmd.SilenceUsage = true
+
 			var s *splitter.Splitter
 			switch unit {
 			case Bytes:
-				s, err = splitter.NewByteSplitter(number)
+				s, err = splitter.NewByteSplitter(number, digits)
 			case Chars:
-				s, err = splitter.NewCharSplitter(number, encoding)
+				s, err = splitter.NewCharSplitter(number, digits, encoding)
 			case Lines:
-				s, err = splitter.NewLineSplitter(number, encoding)
+				s, err = splitter.NewLineSplitter(number, digits, encoding)
 			}
 			if err != nil {
 				return err
 			}
 
-			cmd.SilenceUsage = true
 			if err := validateSplitOutput(input, output, recursive); err != nil {
 				return err
 			}
@@ -52,6 +63,7 @@ func newSplitCmd() *cobra.Command {
 	cmd.Flags().Int64P("byte", "b", 0, "Bytes per part.")
 	cmd.Flags().Int64P("char", "c", 0, "Characters per part.")
 	cmd.Flags().Int64P("line", "l", 0, "Lines per part.")
+	cmd.Flags().Int("digits", 3, "Minimum number of digits in the part number.")
 	cmd.Flags().Bool("recursive", false, "Recursively traverse the input dir.")
 	cmd.Flags().String("encoding", "UTF-8", "Encoding.")
 	return cmd
