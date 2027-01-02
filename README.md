@@ -275,7 +275,7 @@ $ filep split -i input.txt -o part -l 100
 This writes `part.001`, `part.002`, and so on. The last part can be shorter.  
 An empty input produces no parts.
 
-Use `-b` for binary files. It copies the original bytes as is, while `-c` and `-l` decode the input with the specified encoding, so invalid bytes are not preserved.
+Use `-b` for binary files. It copies the original bytes as is, while `-c` and `-l` decode the input with the specified encoding, so invalid bytes are replaced or cause an error.
 
 ```
 $ filep split -i image.bin -o chunk -b 4096
@@ -298,6 +298,8 @@ In that case, sorting by name no longer matches the part order (e.g. `cat part.*
 
 If a part already exists, the command stops without overwriting it.  
 Completed parts are kept. If a write fails, the incomplete part is removed.
+
+Parts with a different number of digits are not detected, so remove the old parts before splitting again with another `--digits`.
 
 #### Directory input
 
